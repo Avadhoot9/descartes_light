@@ -108,6 +108,21 @@ public:
   }
 
   /**
+   * @brief Build the ladder graph while skipping failed vertices
+   * 
+   * @param trajectory The waypoint samplers
+   * @param edge_eval The edge evaluator; must either be size of one (used for each edge) or equal to one less than the
+   * size of the trajectory (one per edge)
+   * @param state_eval; The state evaluators
+   * @param failed_vertices The indices of the vertices to skip (these should be removed from the trajectory, edge_eval, and state_eval prior to calling this function)
+   * @return BuildStatus is true if successfully built graph, otherwise false
+   */
+  virtual BuildStatus buildSkipFailure(const std::vector<typename WaypointSampler<FloatType>::ConstPtr>& trajectory,
+                        const std::vector<typename EdgeEvaluator<FloatType>::ConstPtr>& edge_eval,
+                        const std::vector<typename StateEvaluator<FloatType>::ConstPtr>& state_eval,
+                        const std::vector<std::size_t>& failed_vertices) = 0;
+
+  /**
    * @brief Searches the graph
    * @throws This should throw an exception if it failed to find a solution.
    * @return The joint trajectory found

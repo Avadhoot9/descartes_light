@@ -39,6 +39,24 @@ public:
                         const std::vector<typename EdgeEvaluator<FloatType>::ConstPtr>& edge_eval,
                         const std::vector<typename StateEvaluator<FloatType>::ConstPtr>& state_eval) override;
 
+  /**
+   * @brief Build the ladder graph but skip any failed vertices provided in the input
+   * @param trajectory The waypoint samplers that provide discrete samples for each waypoint
+   * @param edge_eval The edge evaluators that evaluate the edges between samples
+   * @param state_eval The state evaluators that evaluate the samples
+   * @param failed_vertices The indices of the vertices to skip (these should be removed from the trajectory, edge_eval, and state_eval prior to calling this function)
+   * @return The build status of the graph
+   * @note This function modifies the internal graph by removing the rungs corresponding to the failed vertices.
+   * @note This function does not modify the input trajectory, edge_eval, or state_eval, so make sure to remove the failed vertices from these inputs before calling this function.
+   * @note This function does not attempt to rebuild edges that may now be valid due to the removal of failed vertices.
+   * @note This function is useful for scenarios where certain waypoints are known to be infeasible and should be skipped.
+   * @note Call this function only after a call to buildImpl that returned failed vertices.
+   */
+  BuildStatus buildSkipFailure(const std::vector<typename WaypointSampler<FloatType>::ConstPtr>& trajectory,
+                        const std::vector<typename EdgeEvaluator<FloatType>::ConstPtr>& edge_eval,
+                        const std::vector<typename StateEvaluator<FloatType>::ConstPtr>& state_eval,
+                        const std::vector<std::size_t>& failed_vertices);
+
   SearchResult<FloatType> search() override;
 
 private:
