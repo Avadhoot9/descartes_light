@@ -248,7 +248,7 @@ BuildStatus LadderGraphSolver<FloatType>::buildSkipFailure(const std::vector<typ
   // Build Edges
   long cnt = 0;
   start_time = Clock::now();
-// #pragma omp parallel for num_threads(num_threads_)
+#pragma omp parallel for num_threads(num_threads_)
   for (long i = 1; i < static_cast<long>(trajectory.size()); ++i)
   {
     auto& from = graph_.getRung(static_cast<size_t>(i) - static_cast<size_t>(1));
@@ -258,6 +258,8 @@ BuildStatus LadderGraphSolver<FloatType>::buildSkipFailure(const std::vector<typ
     for (std::size_t j = 0; j < from.nodes.size(); ++j)
     {
       auto& from_node = from.nodes[j];
+      thread_local std::vector<Edge<FloatType>> local_edges;
+      local_edges.clear();
       for (std::size_t k = 0; k < to.nodes.size(); ++k)
       {
         // Consider the edge:
@@ -267,7 +269,7 @@ BuildStatus LadderGraphSolver<FloatType>::buildSkipFailure(const std::vector<typ
         if (results.first)
         {
           found = true;
-          from_node.edges.emplace_back(results.second, k);
+          local_edges.emplace_back(results.second, k);
         }
       }
 
@@ -275,7 +277,7 @@ BuildStatus LadderGraphSolver<FloatType>::buildSkipFailure(const std::vector<typ
       // capacity is reached so this could be huge when solving large ladder graph problems.
       // So shrink the capacity to fit
       // @todo Should max possible size be reserved first
-      from_node.edges.shrink_to_fit();
+      from_node.edges = local_edges;
     }
 
     if (!found)
