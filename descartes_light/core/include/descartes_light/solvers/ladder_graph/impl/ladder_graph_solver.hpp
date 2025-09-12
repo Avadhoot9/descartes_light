@@ -45,7 +45,7 @@ static void reportFailedEdges(const std::vector<std::size_t>& indices)
     for (const auto& i : indices)
       ss << "\t" << i << "\n";
 
-    CONSOLE_BRIDGE_logWarn(ss.str().c_str());
+    CONSOLE_BRIDGE_logDebug(ss.str().c_str());
   }
 }
 
@@ -60,7 +60,7 @@ static void reportFailedVertices(const std::vector<std::size_t>& indices)
     for (const auto& i : indices)
       ss << "\t" << i << "\n";
 
-    CONSOLE_BRIDGE_logWarn(ss.str().c_str());
+    CONSOLE_BRIDGE_logDebug(ss.str().c_str());
   }
 }
 
@@ -215,6 +215,91 @@ BuildStatus LadderGraphSolver<FloatType>::buildImpl(
   }
 
   reportFailedVertices(status.failed_vertices);
+  reportFailedEdges(status.failed_edges);
+
+  if (!status)
+  {
+    CONSOLE_BRIDGE_logError("LadderGraphSolver failed to build graph.");
+  }
+
+  return status;
+}
+
+template <typename FloatType>
+BuildStatus LadderGraphSolver<FloatType>::buildSkipFailure(const std::vector<typename WaypointSampler<FloatType>::ConstPtr>& trajectory,
+                        const std::vector<typename EdgeEvaluator<FloatType>::ConstPtr>& edge_evaluators,
+                        const std::vector<typename StateEvaluator<FloatType>::ConstPtr>& state_evaluators,
+                        const std::vector<std::size_t>& failed_vertices) {
+  BuildStatus status;
+
+  // Sort the failed vertices in reverse order for safe removal
+  std::vector<std::size_t> sorted_failed_vertices = failed_vertices;
+  std::sort(sorted_failed_vertices.begin(), sorted_failed_vertices.end(), std::greater<std::size_t>());
+
+  // Assume the waypoint samplers, edge evaluators and state evaluators have been removed accordingly before calling this function
+  for (const auto& idx : sorted_failed_vertices) {
+      // Removes the rung from the graph
+      graph_.removeRung(idx);
+  }
+
+  using Clock = std::chrono::high_resolution_clock;
+  std::chrono::time_point<Clock> start_time;
+
+  // Build Edges
+  long cnt = 0;
+  start_time = Clock::now();
+// #pragma omp parallel for num_threads(num_threads_)
+  for (long i = 1; i < static_cast<long>(trajectory.size()); ++i)
+  {
+    auto& from = graph_.getRung(static_cast<size_t>(i) - static_cast<size_t>(1));
+    const auto& to = graph_.getRung(static_cast<size_t>(i));
+
+    bool found = false;
+    for (std::size_t j = 0; j < from.nodes.size(); ++j)
+    {
+      auto& from_node = from.nodes[j];
+      for (std::size_t k = 0; k < to.nodes.size(); ++k)
+      {
+        // Consider the edge:
+        const auto& to_node = to.nodes[k];
+        std::pair<bool, FloatType> results =
+            edge_evaluators[static_cast<size_t>(i - 1)]->evaluate(*from_node.sample.state, *to_node.sample.state);
+        if (results.first)
+        {
+          found = true;
+          from_node.edges.emplace_back(results.second, k);
+        }
+      }
+
+      // Since we are using emplace_back (or push_back) it doubles the capacity everytime the
+      // capacity is reached so this could be huge when solving large ladder graph problems.
+      // So shrink the capacity to fit
+      // @todo Should max possible size be reserved first
+      from_node.edges.shrink_to_fit();
+    }
+
+    if (!found)
+    {
+#pragma omp critical
+      {
+        status.failed_edges.push_back(static_cast<size_t>(i) - static_cast<size_t>(1));
+      }
+    }
+#ifndef NDEBUG
+#pragma omp critical
+    {
+      ++cnt;
+      std::stringstream ss;
+      ss << "Descartes Processed: " << cnt << " of " << (num_waypoints - 1) << " edges";
+      CONSOLE_BRIDGE_logInform(ss.str().c_str());
+    }
+#endif
+  }
+
+  double duration = std::chrono::duration<double>(Clock::now() - start_time).count();
+  CONSOLE_BRIDGE_logDebug("Descartes took %0.4f seconds to build edges.", duration);
+
+  std::sort(status.failed_edges.begin(), status.failed_edges.end());
   reportFailedEdges(status.failed_edges);
 
   if (!status)
