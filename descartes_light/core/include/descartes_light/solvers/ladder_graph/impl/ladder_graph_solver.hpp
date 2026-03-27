@@ -217,6 +217,24 @@ BuildStatus LadderGraphSolver<FloatType>::buildImpl(
   reportFailedVertices(status.failed_vertices);
   reportFailedEdges(status.failed_edges);
 
+  // Populate rung sizes and edge counts for diagnostics
+  {
+    const auto& rungs = graph_.getRungs();
+    status.rung_sizes.resize(rungs.size());
+    for (std::size_t ri = 0; ri < rungs.size(); ++ri)
+      status.rung_sizes[ri] = rungs[ri].nodes.size();
+
+    if (rungs.size() > 1) {
+      status.edge_counts.resize(rungs.size() - 1);
+      for (std::size_t ri = 0; ri + 1 < rungs.size(); ++ri) {
+        std::size_t count = 0;
+        for (const auto& node : rungs[ri].nodes)
+          count += node.edges.size();
+        status.edge_counts[ri] = count;
+      }
+    }
+  }
+
   if (!status)
   {
     CONSOLE_BRIDGE_logError("LadderGraphSolver failed to build graph.");

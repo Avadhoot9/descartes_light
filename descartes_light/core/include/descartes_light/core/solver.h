@@ -40,6 +40,12 @@ struct BuildStatus
   /** @brief A vector of edge indices in provided trajectory wich failed */
   std::vector<std::size_t> failed_edges;
 
+  /** @brief Number of IK sample nodes per rung (waypoint). Empty if not populated. */
+  std::vector<std::size_t> rung_sizes;
+
+  /** @brief Number of valid edges from rung i to rung i+1. Size = num_rungs - 1. */
+  std::vector<std::size_t> edge_counts;
+
   operator bool() const { return (failed_vertices.empty() && failed_edges.empty()); }
 };
 
